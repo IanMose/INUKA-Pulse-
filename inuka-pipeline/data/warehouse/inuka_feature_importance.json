@@ -1,0 +1,62 @@
+[
+  {
+    "feature": "missed_disbursements_60d",
+    "coefficient": -1.8952,
+    "importance": 0.2233,
+    "zeroed": false
+  },
+  {
+    "feature": "sessions_attended_30d",
+    "coefficient": -1.6131,
+    "importance": 0.1901,
+    "zeroed": false
+  },
+  {
+    "feature": "assessment_score_latest",
+    "coefficient": -1.0737,
+    "importance": 0.1265,
+    "zeroed": false
+  },
+  {
+    "feature": "attendance_rate_30d",
+    "coefficient": -1.0668,
+    "importance": 0.1257,
+    "zeroed": false
+  },
+  {
+    "feature": "no_contact_visits_90d",
+    "coefficient": 0.8125,
+    "importance": 0.0957,
+    "zeroed": false
+  },
+  {
+    "feature": "days_since_last_contact",
+    "coefficient": -0.7371,
+    "importance": 0.0869,
+    "zeroed": false
+  },
+  {
+    "feature": "disbursement_delay_days",
+    "coefficient": -0.5864,
+    "importance": 0.0691,
+    "zeroed": false
+  },
+  {
+    "feature": "missed_sessions_14d",
+    "coefficient": 0.4536,
+    "importance": 0.0535,
+    "zeroed": false
+  },
+  {
+    "feature": "assessment_score_trend",
+    "coefficient": -0.247,
+    "importance": 0.0291,
+    "zeroed": false
+  },
+  {
+    "feature": "field_visit_gap_days",
+    "coefficient": -0.0002,
+    "importance": 0.0,
+    "zeroed": false
+  }
+]
