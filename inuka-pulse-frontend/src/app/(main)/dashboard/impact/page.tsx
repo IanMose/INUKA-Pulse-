@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   Card, CardContent, CardDescription, CardHeader, CardTitle,
 } from "@/components/ui/card";
@@ -69,9 +69,7 @@ export default function ImpactPage() {
   const [selectedPillar, setSelectedPillar] = useState("All");
   const [timeRange, setTimeRange] = useState("12m");
 
-  useEffect(() => { fetchAllData(); }, [selectedPillar, timeRange]);
-
-  const fetchAllData = async () => {
+  const fetchAllData = useCallback(async () => {
     setLoading(true);
     const pillarParam = selectedPillar !== "All" ? `&pillar=${encodeURIComponent(selectedPillar)}` : "";
     try {
@@ -88,7 +86,9 @@ export default function ImpactPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedPillar, timeRange]);
+
+  useEffect(() => { fetchAllData(); }, [fetchAllData]);
 
   const fmt = (amount: number) =>
     new Intl.NumberFormat("en-KE", { style: "currency", currency: "KES", minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(amount);

@@ -55,7 +55,9 @@ export default async function CohortJourneyPage() {
       },
       {
         phase: "Active → Completing",
-        dropoutRate: totalActive > 0 ? Number((((totalAtRisk + totalDisengaged) / Math.max(totalActive, 1)) * 100).toFixed(1)) : 0,
+        dropoutRate: totalActive > 0
+          ? Math.min(Number((((totalAtRisk + totalDisengaged) / Math.max(totalActive, 1)) * 100).toFixed(1)), 100)
+          : 0,
       },
     ];
 
