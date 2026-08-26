@@ -144,13 +144,28 @@ export default function AllocationsPage() {
     }
   };
 
+  const API_BASE = process.env.NEXT_PUBLIC_INUKA_API_URL ?? "";
+
+  const getToken = () => document.cookie.match(/inuka-token=([^;]+)/)?.[1];
+
+  const authed = (extra?: RequestInit) => {
+    const token = getToken();
+    return {
+      ...extra,
+      headers: {
+        ...(extra?.headers ?? {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    };
+  };
+
   const fetchRecommendations = async () => {
     try {
       const params = new URLSearchParams();
       if (selectedResourceType !== "all") params.append("resourceType", selectedResourceType);
       if (selectedRegion !== "all") params.append("region", selectedRegion);
       
-      const response = await fetch(`/api/v1/allocations/recommendations?${params}`);
+      const response = await fetch(`${API_BASE}/api/v1/allocations/recommendations?${params}`, authed());
       if (response.ok) {
         const data = await response.json();
         setRecommendations(data);
@@ -162,7 +177,7 @@ export default function AllocationsPage() {
 
   const fetchRegionSummary = async () => {
     try {
-      const response = await fetch("/api/v1/allocations/region-summary");
+      const response = await fetch(`${API_BASE}/api/v1/allocations/region-summary`, authed());
       if (response.ok) {
         const data = await response.json();
         setRegionSummary(data);
@@ -174,7 +189,7 @@ export default function AllocationsPage() {
 
   const fetchStats = async () => {
     try {
-      const response = await fetch("/api/v1/allocations/stats");
+      const response = await fetch(`${API_BASE}/api/v1/allocations/stats`, authed());
       if (response.ok) {
         const data = await response.json();
         setStats(data);
@@ -186,11 +201,12 @@ export default function AllocationsPage() {
 
   const handleApprove = async (recommendation: AllocationRecommendation) => {
     try {
-      const response = await fetch(`/api/v1/allocations/${recommendation.id}/approve`, {
-        method: "POST",
-      });
+      const response = await fetch(
+        `${API_BASE}/api/v1/allocations/${recommendation.id}/approve`,
+        authed({ method: "POST", headers: { "Content-Type": "application/json" } }),
+      );
       if (response.ok) {
-        setRecommendations(prev => 
+        setRecommendations(prev =>
           prev.map(r => r.id === recommendation.id ? { ...r, status: "approved" } : r)
         );
         setApprovalDialog(null);
@@ -202,11 +218,11 @@ export default function AllocationsPage() {
 
   const handleReject = async (recommendation: AllocationRecommendation) => {
     try {
-      const response = await fetch(`/api/v1/allocations/${recommendation.id}/reject`, {
-        method: "POST",
-      });
+      const url = new URL(`${API_BASE}/api/v1/allocations/${recommendation.id}/reject`);
+      url.searchParams.set("reason", "Rejected by reviewer");
+      const response = await fetch(url.toString(), authed({ method: "POST" }));
       if (response.ok) {
-        setRecommendations(prev => 
+        setRecommendations(prev =>
           prev.map(r => r.id === recommendation.id ? { ...r, status: "rejected" } : r)
         );
         setApprovalDialog(null);

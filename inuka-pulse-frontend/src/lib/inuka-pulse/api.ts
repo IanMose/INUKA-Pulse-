@@ -1618,3 +1618,267 @@ export async function deleteAssignment(userId: number, cohortId: string): Promis
   const res = await fetch(url.toString(), { ...opts, method: "DELETE" });
   if (!res.ok) throw new Error(await parseErrorMessage(res));
 }
+
+// ─── Programs ─────────────────────────────────────────────────────────────────
+
+export interface ProgramDto {
+  programId: string;
+  pillar: string;
+  name: string;
+  county: string;
+  startDate: string;
+  endDate: string | null;
+  targetCapacity: number;
+  status: string;
+  description: string;
+  currentEnrollment: number;
+  capacityUtilization: number; // 0–1
+  totalFunding: number;        // BigDecimal → number
+  disbursedAmount: number;
+  fundingGap: number;
+  cohortCount: number;
+  donors: string[];
+}
+
+/** GET /api/v1/programs?pillar=&county=&status= */
+export async function fetchPrograms(params?: {
+  pillar?: string;
+  county?: string;
+  status?: string;
+}): Promise<ProgramDto[]> {
+  const url = new URL(`${requireApiBase()}/api/v1/programs`);
+  if (params?.pillar)  url.searchParams.set("pillar",  params.pillar);
+  if (params?.county)  url.searchParams.set("county",  params.county);
+  if (params?.status)  url.searchParams.set("status",  params.status);
+  const res = await fetch(url.toString(), await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/programs/{programId} */
+export async function fetchProgram(programId: string): Promise<ProgramDto> {
+  const res = await fetch(
+    `${requireApiBase()}/api/v1/programs/${encodeURIComponent(programId)}`,
+    await authedOpts(),
+  );
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/programs/counties */
+export async function fetchProgramCounties(): Promise<string[]> {
+  const res = await fetch(`${requireApiBase()}/api/v1/programs/counties`, await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/programs/pillars */
+export async function fetchProgramPillars(): Promise<string[]> {
+  const res = await fetch(`${requireApiBase()}/api/v1/programs/pillars`, await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+// ─── Donors ───────────────────────────────────────────────────────────────────
+
+export interface DonorDto {
+  donorId: string;
+  name: string;
+  contactEmail: string;
+  contactPhone: string;
+  organizationType: string;
+  country: string;
+  isActive: boolean;
+  fundedProgramCount: number;
+  totalCommitment: number;    // BigDecimal → number
+  totalDisbursed: number;
+  disbursementRate: number;   // 0–1
+}
+
+export interface FundedProgramSummary {
+  programId: string;
+  programName: string;
+  pillar: string;
+  county: string;
+  status: string;
+  fundingAmount: number;
+  disbursedAmount: number;
+  disbursementRate: number;
+  beneficiariesServed: number;
+  completionRate: number;
+}
+
+export interface PillarSummary {
+  pillar: string;
+  programCount: number;
+  totalFunding: number;
+  totalBeneficiaries: number;
+}
+
+export interface DonorSummaryDto {
+  donorId: string;
+  donorName: string;
+  totalFundedPrograms: number;
+  totalCommitment: number;
+  totalDisbursed: number;
+  disbursementRate: number;
+  fundingGap: number;
+  totalBeneficiariesReached: number;
+  activeBeneficiaries: number;
+  averageCompletionRate: number;
+  programs: FundedProgramSummary[];
+  pillarBreakdown: PillarSummary[];
+}
+
+export interface DisbursementTrend {
+  month: string;
+  disbursed: number;
+  committed: number;
+}
+
+export interface FundedProgramDto {
+  programId: string;
+  programName: string;
+  pillar: string;
+  county: string;
+  amountKes: number;
+  disbursedToDate: number;
+  fiscalYear: number;
+  fundingStatus: string;
+  beneficiariesReached: number;
+  completionRate: number;
+}
+
+/** GET /api/v1/donors?activeOnly= */
+export async function fetchDonors(activeOnly = false): Promise<DonorDto[]> {
+  const url = new URL(`${requireApiBase()}/api/v1/donors`);
+  if (activeOnly) url.searchParams.set("activeOnly", "true");
+  const res = await fetch(url.toString(), await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/donors/{donorId}/summary */
+export async function fetchDonorSummary(donorId: string): Promise<DonorSummaryDto> {
+  const res = await fetch(
+    `${requireApiBase()}/api/v1/donors/${encodeURIComponent(donorId)}/summary`,
+    await authedOpts(),
+  );
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/donors/{donorId}/funding?fiscalYear= */
+export async function fetchDonorFunding(donorId: string, fiscalYear?: number): Promise<FundedProgramDto[]> {
+  const url = new URL(`${requireApiBase()}/api/v1/donors/${encodeURIComponent(donorId)}/funding`);
+  if (fiscalYear) url.searchParams.set("fiscalYear", String(fiscalYear));
+  const res = await fetch(url.toString(), await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/donors/funding?fiscalYear= — all donors aggregate */
+export async function fetchAllDonorFunding(fiscalYear?: number): Promise<FundedProgramDto[]> {
+  const url = new URL(`${requireApiBase()}/api/v1/donors/funding`);
+  if (fiscalYear) url.searchParams.set("fiscalYear", String(fiscalYear));
+  const res = await fetch(url.toString(), await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/donors/{donorId}/trends?fiscalYear= */
+export async function fetchDonorTrends(donorId: string, fiscalYear?: number): Promise<DisbursementTrend[]> {
+  const url = new URL(`${requireApiBase()}/api/v1/donors/${encodeURIComponent(donorId)}/trends`);
+  if (fiscalYear) url.searchParams.set("fiscalYear", String(fiscalYear));
+  const res = await fetch(url.toString(), await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/donors/trends?fiscalYear= — aggregate across all donors */
+export async function fetchAllDonorTrends(fiscalYear?: number): Promise<DisbursementTrend[]> {
+  const url = new URL(`${requireApiBase()}/api/v1/donors/trends`);
+  if (fiscalYear) url.searchParams.set("fiscalYear", String(fiscalYear));
+  const res = await fetch(url.toString(), await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+// ─── Allocations ──────────────────────────────────────────────────────────────
+
+export interface AllocationRecommendation {
+  id: string;
+  county: string;
+  pillar: string;
+  priorityScore: number;
+  components: Record<string, number>;
+  rationale: string;
+  status: string;
+}
+
+export interface AllocationStats {
+  pendingRecommendations: number;
+  approvedThisMonth: number;
+  rejectedThisMonth: number;
+  avgConfidenceScore: number;
+  totalReallocationValue: number;
+}
+
+export interface RegionSummary {
+  region: string;
+  programs: number;
+  totalBeneficiaries: number;
+  avgDropoutRisk: number;
+  demandGrowth: number;
+  fieldOfficerCoverage: number;
+  budgetUtilization: number;
+}
+
+/** GET /api/v1/allocations/recommendations?resourceType=&region= */
+export async function fetchAllocationRecommendations(params?: {
+  resourceType?: string;
+  region?: string;
+}): Promise<AllocationRecommendation[]> {
+  const url = new URL(`${requireApiBase()}/api/v1/allocations/recommendations`);
+  if (params?.resourceType) url.searchParams.set("resourceType", params.resourceType);
+  if (params?.region)       url.searchParams.set("region", params.region);
+  const res = await fetch(url.toString(), await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/allocations/stats */
+export async function fetchAllocationStats(): Promise<AllocationStats> {
+  const res = await fetch(`${requireApiBase()}/api/v1/allocations/stats`, await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/allocations/region-summary */
+export async function fetchAllocationRegionSummary(): Promise<RegionSummary[]> {
+  const res = await fetch(`${requireApiBase()}/api/v1/allocations/region-summary`, await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** POST /api/v1/allocations/{id}/approve */
+export async function approveAllocation(id: string): Promise<unknown> {
+  const opts = await authedOpts();
+  const res = await fetch(`${requireApiBase()}/api/v1/allocations/${encodeURIComponent(id)}/approve`, {
+    ...opts,
+    method: "POST",
+    headers: { ...(opts.headers as Record<string, string>), "Content-Type": "application/json" },
+  });
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** POST /api/v1/allocations/{id}/reject?reason= */
+export async function rejectAllocation(id: string, reason = "Rejected by reviewer"): Promise<unknown> {
+  const opts = await authedOpts();
+  const url = new URL(`${requireApiBase()}/api/v1/allocations/${encodeURIComponent(id)}/reject`);
+  url.searchParams.set("reason", reason);
+  const res = await fetch(url.toString(), { ...opts, method: "POST" });
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}

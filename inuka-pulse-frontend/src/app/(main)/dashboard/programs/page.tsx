@@ -38,27 +38,9 @@ import {
   Download,
   RefreshCw,
 } from "lucide-react";
+import type { ProgramDto } from "@/lib/inuka-pulse/api";
 
-interface Program {
-  programId: string;
-  pillar: string;
-  name: string;
-  county: string;
-  startDate: string;
-  endDate: string | null;
-  targetCapacity: number;
-  status: string;
-  description: string;
-  currentEnrollment: number;
-  capacityUtilization: number;
-  totalFunding: number;
-  disbursedAmount: number;
-  fundingGap: number;
-  cohortCount: number;
-  donors: string[];
-}
-
-const PILLARS = ["Scholarship", "Plus", "Vocational", "Tech"];
+const API_BASE = process.env.NEXT_PUBLIC_INUKA_API_URL ?? "";
 
 const STATUS_COLORS: Record<string, string> = {
   active: "bg-green-100 text-green-800",
@@ -73,13 +55,30 @@ const PILLAR_COLORS: Record<string, string> = {
   Tech: "bg-cyan-100 text-cyan-800",
 };
 
+/** Read the JWT from the inuka-token cookie (client-side). */
+function getToken(): string | undefined {
+  return document.cookie.match(/inuka-token=([^;]+)/)?.[1];
+}
+
 export default function ProgramsPage() {
   const router = useRouter();
-  const [programs, setPrograms] = useState<Program[]>([]);
+  const [programs, setPrograms] = useState<ProgramDto[]>([]);
+  const [pillars, setPillars] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [pillarFilter, setPillarFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+
+  // Load dynamic pillar list from backend once on mount
+  useEffect(() => {
+    const token = getToken();
+    fetch(`${API_BASE}/api/v1/programs/pillars`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data: string[]) => setPillars(data))
+      .catch(() => setPillars(["Scholarship", "Plus", "Vocational", "Tech"]));
+  }, []);
 
   useEffect(() => {
     fetchPrograms();
@@ -88,16 +87,16 @@ export default function ProgramsPage() {
   const fetchPrograms = async () => {
     setLoading(true);
     try {
-      let url = "/api/v1/programs";
-      const params = new URLSearchParams();
-      if (pillarFilter !== "all") params.append("pillar", pillarFilter);
-      if (statusFilter === "active") params.append("status", "active");
-      if (params.toString()) url += `?${params.toString()}`;
+      const token = getToken();
+      const url = new URL(`${API_BASE}/api/v1/programs`);
+      if (pillarFilter !== "all") url.searchParams.set("pillar", pillarFilter);
+      if (statusFilter === "active") url.searchParams.set("status", "active");
 
-      const response = await fetch(url);
+      const response = await fetch(url.toString(), {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       if (response.ok) {
-        const data = await response.json();
-        setPrograms(data);
+        setPrograms(await response.json());
       }
     } catch (error) {
       console.error("Failed to fetch programs:", error);
@@ -112,43 +111,28 @@ export default function ProgramsPage() {
       p.county.toLowerCase().includes(searchTerm.toLowerCase()),
   );
 
-  const totalBeneficiaries = filteredPrograms.reduce(
-    (sum, p) => sum + (p.currentEnrollment || 0),
-    0,
-  );
-  const totalFunding = filteredPrograms.reduce(
-    (sum, p) => sum + (p.totalFunding || 0),
-    0,
-  );
-  const totalDisbursed = filteredPrograms.reduce(
-    (sum, p) => sum + (p.disbursedAmount || 0),
-    0,
-  );
+  const totalBeneficiaries = filteredPrograms.reduce((sum, p) => sum + (p.currentEnrollment ?? 0), 0);
+  const totalFunding = filteredPrograms.reduce((sum, p) => sum + (p.totalFunding ?? 0), 0);
+  const totalDisbursed = filteredPrograms.reduce((sum, p) => sum + (p.disbursedAmount ?? 0), 0);
   const avgUtilization =
     filteredPrograms.length > 0
-      ? filteredPrograms.reduce(
-          (sum, p) => sum + (p.capacityUtilization || 0),
-          0,
-        ) / filteredPrograms.length
+      ? filteredPrograms.reduce((sum, p) => sum + (p.capacityUtilization ?? 0), 0) / filteredPrograms.length
       : 0;
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("en-KE", {
+  const formatCurrency = (amount: number) =>
+    new Intl.NumberFormat("en-KE", {
       style: "currency",
       currency: "KES",
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(amount);
-  };
 
   return (
     <div className="space-y-6 p-6">
       {/* Page Header */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            Programs & Funding
-          </h1>
+          <h1 className="text-3xl font-bold tracking-tight">Programs & Funding</h1>
           <p className="text-muted-foreground">
             Manage programs across all pillars and track funding utilization
           </p>
@@ -169,9 +153,7 @@ export default function ProgramsPage() {
       <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Active Programs
-            </CardTitle>
+            <CardTitle className="text-sm font-medium">Active Programs</CardTitle>
             <Building2 className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -186,15 +168,11 @@ export default function ProgramsPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Beneficiaries
-            </CardTitle>
+            <CardTitle className="text-sm font-medium">Total Beneficiaries</CardTitle>
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {totalBeneficiaries.toLocaleString()}
-            </div>
+            <div className="text-2xl font-bold">{totalBeneficiaries.toLocaleString()}</div>
             <p className="text-xs text-muted-foreground">Across all programs</p>
           </CardContent>
         </Card>
@@ -205,30 +183,21 @@ export default function ProgramsPage() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {formatCurrency(totalFunding)}
-            </div>
+            <div className="text-2xl font-bold">{formatCurrency(totalFunding)}</div>
             <p className="text-xs text-muted-foreground">
               {formatCurrency(totalDisbursed)} disbursed (
-              {totalFunding > 0
-                ? ((totalDisbursed / totalFunding) * 100).toFixed(1)
-                : 0}
-              %)
+              {totalFunding > 0 ? ((totalDisbursed / totalFunding) * 100).toFixed(1) : 0}%)
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Avg Capacity Utilization
-            </CardTitle>
+            <CardTitle className="text-sm font-medium">Avg Capacity Utilization</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {(avgUtilization * 100).toFixed(1)}%
-            </div>
+            <div className="text-2xl font-bold">{(avgUtilization * 100).toFixed(1)}%</div>
             <Progress value={avgUtilization * 100} className="mt-2" />
           </CardContent>
         </Card>
@@ -256,7 +225,7 @@ export default function ProgramsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Pillars</SelectItem>
-                {PILLARS.map((pillar) => (
+                {pillars.map((pillar) => (
                   <SelectItem key={pillar} value={pillar}>
                     {pillar}
                   </SelectItem>
@@ -280,15 +249,15 @@ export default function ProgramsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Programs</CardTitle>
-          <CardDescription>
-            {filteredPrograms.length} programs found
-          </CardDescription>
+          <CardDescription>{filteredPrograms.length} programs found</CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
             <div className="flex justify-center py-8">
               <RefreshCw className="h-8 w-8 animate-spin text-muted-foreground" />
             </div>
+          ) : filteredPrograms.length === 0 ? (
+            <p className="text-center py-8 text-muted-foreground">No programs found.</p>
           ) : (
             <Table>
               <TableHeader>
@@ -314,55 +283,50 @@ export default function ProgramsPage() {
                       <div>
                         <div className="font-medium">{program.name}</div>
                         <div className="text-xs text-muted-foreground">
-                          {program.cohortCount || 0} cohorts
+                          {program.cohortCount ?? 0} cohorts
                         </div>
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Badge className={PILLAR_COLORS[program.pillar]}>
+                      <Badge className={PILLAR_COLORS[program.pillar] ?? ""}>
                         {program.pillar}
                       </Badge>
                     </TableCell>
                     <TableCell>{program.county}</TableCell>
                     <TableCell>
-                      <Badge className={STATUS_COLORS[program.status]}>
+                      <Badge className={STATUS_COLORS[program.status] ?? ""}>
                         {program.status}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div>{program.currentEnrollment || 0}</div>
-                      <div className="text-xs text-muted-foreground">
-                        / {program.targetCapacity}
-                      </div>
+                      <div>{program.currentEnrollment ?? 0}</div>
+                      <div className="text-xs text-muted-foreground">/ {program.targetCapacity}</div>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-2">
                         <Progress
-                          value={(program.capacityUtilization || 0) * 100}
+                          value={(program.capacityUtilization ?? 0) * 100}
                           className="w-16 h-2"
                         />
                         <span className="text-sm">
-                          {((program.capacityUtilization || 0) * 100).toFixed(
-                            0,
-                          )}
-                          %
+                          {((program.capacityUtilization ?? 0) * 100).toFixed(0)}%
                         </span>
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <div>{formatCurrency(program.totalFunding || 0)}</div>
+                      <div>{formatCurrency(program.totalFunding ?? 0)}</div>
                       <div className="text-xs text-muted-foreground">
-                        {formatCurrency(program.disbursedAmount || 0)} disbursed
+                        {formatCurrency(program.disbursedAmount ?? 0)} disbursed
                       </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
-                        {(program.donors || []).slice(0, 2).map((donor, i) => (
+                        {(program.donors ?? []).slice(0, 2).map((donor, i) => (
                           <Badge key={i} variant="outline" className="text-xs">
                             {donor.split(" ")[0]}
                           </Badge>
                         ))}
-                        {(program.donors || []).length > 2 && (
+                        {(program.donors ?? []).length > 2 && (
                           <Badge variant="outline" className="text-xs">
                             +{program.donors.length - 2}
                           </Badge>
