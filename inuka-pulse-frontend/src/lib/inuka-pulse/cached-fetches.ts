@@ -12,7 +12,7 @@
  */
 
 import { cache } from "react";
-import { fetchAlerts, fetchQualitySummary, fetchRiskSummary, fetchTelemetrySummary, fetchBatches } from "./api";
+import { fetchAlerts, fetchQualitySummary, fetchRiskSummary, fetchTelemetrySummary, fetchBatches, fetchSiteNameMap } from "./api";
 
 // These return WithMockIndicator<T> wrappers — check isMock flag!
 export const cachedFetchAlerts          = cache(fetchAlerts);
@@ -22,3 +22,6 @@ export const cachedFetchBatches         = cache(fetchBatches);
 
 // This one doesn't use mock fallback
 export const cachedFetchTelemetrySummary = cache(fetchTelemetrySummary);
+
+// siteId → siteName lookup derived from risk-summary — deduped across the render pass
+export const cachedFetchSiteNameMap = cache(fetchSiteNameMap);
