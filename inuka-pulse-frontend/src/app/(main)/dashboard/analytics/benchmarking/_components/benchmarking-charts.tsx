@@ -38,15 +38,15 @@ interface CountyRankingRow {
 
 interface HeatmapRow {
   pillar: string;
-  Mombasa: number;
-  Nairobi: number;
-  Kisumu: number;
+  [county: string]: string | number;
 }
 
 interface BenchmarkingChartsProps {
   radarData: RadarDataPoint[];
   countyRanking: CountyRankingRow[];
   heatmap: HeatmapRow[];
+  /** Dynamic county list — falls back to Mombasa/Nairobi/Kisumu if not provided */
+  counties?: string[];
 }
 
 /* -------------------------------------------------------------------------- */
@@ -59,8 +59,6 @@ const PILLAR_COLORS = {
   Vocational: "#f59e0b",
   Tech: "#3b82f6",
 } as const;
-
-const COUNTIES = ["Mombasa", "Nairobi", "Kisumu"] as const;
 
 /* -------------------------------------------------------------------------- */
 /*  Helpers                                                                     */
@@ -102,7 +100,8 @@ function getHeatmapCellClass(value: number) {
  * BenchmarkingCharts — client component for interactive Recharts visuals.
  * Renders radar chart, county ranking table, and pillar × county heatmap.
  */
-export function BenchmarkingCharts({ radarData, countyRanking, heatmap }: BenchmarkingChartsProps) {
+export function BenchmarkingCharts({ radarData, countyRanking, heatmap, counties: countiesProp }: BenchmarkingChartsProps) {
+  const COUNTIES = countiesProp ?? ["Mombasa", "Nairobi", "Kisumu"];
   return (
     <div className="space-y-6">
       {/* A. Pillar Comparison Radar Chart */}
@@ -256,7 +255,7 @@ export function BenchmarkingCharts({ radarData, countyRanking, heatmap }: Benchm
                   <tr key={row.pillar} className="border-b last:border-0">
                     <td className="py-3 font-medium">{row.pillar}</td>
                     {COUNTIES.map((county) => {
-                      const value = row[county];
+                      const value = Number(row[county] ?? 0);
                       return (
                         <td key={county} className="py-3 text-center">
                           <span

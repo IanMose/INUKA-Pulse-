@@ -1882,3 +1882,135 @@ export async function rejectAllocation(id: string, reason = "Rejected by reviewe
   if (!res.ok) throw new Error(await parseErrorMessage(res));
   return res.json();
 }
+
+// ─── Analytics v1 (M&E) ───────────────────────────────────────────────────────
+
+export interface AnalyticsKpiResponse {
+  totalBeneficiaries: number;
+  activeBeneficiaries: number;
+  atRiskCohorts: number;
+  completionRate: number;
+  totalReach: number;
+  totalFunding: number;
+  disbursedAmount: number;
+  updatedAt: string;
+}
+
+export interface AnalyticsPillarMetrics {
+  pillar: string;
+  programCount: number;
+  cohortCount: number;
+  beneficiaryCount: number;
+  completionRate: number;   // 0–100
+  atRiskCount: number;
+}
+
+export interface AnalyticsCountyMetrics {
+  county: string;
+  programCount: number;
+  beneficiaryCount: number;
+  capacityUtilization: number; // 0–100
+  demandForecast: number | null;
+  atRiskCount: number;
+}
+
+export interface AnalyticsImpactMetrics {
+  totalBeneficiaries: number;
+  activeBeneficiaries: number;
+  completedBeneficiaries: number;
+  completionRate: number;
+  completionRateTrend: number;
+  employmentRate: number;
+  employmentRateTrend: number;
+  retentionRate90d: number;
+  retentionRateTrend: number;
+  avgTimeToCompletion: number | null;
+  costPerBeneficiary: number;
+  costPerOutcome: number;
+}
+
+export interface AnalyticsPillarImpactMetrics {
+  pillar: string;
+  beneficiaries: number;
+  completionRate: number;
+  employmentRate: number;
+  costPerBeneficiary: number;
+}
+
+export interface AnalyticsImpactTrend {
+  month: string;
+  enrolled: number;
+  completed: number;
+  employed: number;
+  retained: number;
+}
+
+export interface AnalyticsCountyReach {
+  county: string;
+  beneficiaries: number;
+  completionRate: number;
+  growthRate: number;
+}
+
+/** GET /api/v1/analytics/kpis?scope=org */
+export async function fetchAnalyticsKpis(scope = "org", scopeId?: string): Promise<AnalyticsKpiResponse> {
+  const url = new URL(`${requireApiBase()}/api/v1/analytics/kpis`);
+  url.searchParams.set("scope", scope);
+  if (scopeId) url.searchParams.set("scopeId", scopeId);
+  const res = await fetch(url.toString(), await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/analytics/pillars */
+export async function fetchAnalyticsPillars(): Promise<AnalyticsPillarMetrics[]> {
+  const res = await fetch(`${requireApiBase()}/api/v1/analytics/pillars`, await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/analytics/regions */
+export async function fetchAnalyticsRegions(): Promise<AnalyticsCountyMetrics[]> {
+  const res = await fetch(`${requireApiBase()}/api/v1/analytics/regions`, await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/analytics/impact?timeRange=&pillar= */
+export async function fetchAnalyticsImpact(timeRange = "12m", pillar?: string): Promise<AnalyticsImpactMetrics> {
+  const url = new URL(`${requireApiBase()}/api/v1/analytics/impact`);
+  url.searchParams.set("timeRange", timeRange);
+  if (pillar && pillar !== "All") url.searchParams.set("pillar", pillar);
+  const res = await fetch(url.toString(), await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/analytics/impact/by-pillar?timeRange= */
+export async function fetchAnalyticsImpactByPillar(timeRange = "12m"): Promise<AnalyticsPillarImpactMetrics[]> {
+  const url = new URL(`${requireApiBase()}/api/v1/analytics/impact/by-pillar`);
+  url.searchParams.set("timeRange", timeRange);
+  const res = await fetch(url.toString(), await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/analytics/impact/trends?timeRange=&pillar= */
+export async function fetchAnalyticsImpactTrends(timeRange = "12m", pillar?: string): Promise<AnalyticsImpactTrend[]> {
+  const url = new URL(`${requireApiBase()}/api/v1/analytics/impact/trends`);
+  url.searchParams.set("timeRange", timeRange);
+  if (pillar && pillar !== "All") url.searchParams.set("pillar", pillar);
+  const res = await fetch(url.toString(), await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}
+
+/** GET /api/v1/analytics/impact/county-reach?timeRange=&pillar= */
+export async function fetchAnalyticsCountyReach(timeRange = "12m", pillar?: string): Promise<AnalyticsCountyReach[]> {
+  const url = new URL(`${requireApiBase()}/api/v1/analytics/impact/county-reach`);
+  url.searchParams.set("timeRange", timeRange);
+  if (pillar && pillar !== "All") url.searchParams.set("pillar", pillar);
+  const res = await fetch(url.toString(), await authedOpts());
+  if (!res.ok) throw new Error(await parseErrorMessage(res));
+  return res.json();
+}

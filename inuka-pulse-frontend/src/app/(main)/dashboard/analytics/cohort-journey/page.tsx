@@ -2,82 +2,117 @@ import { GitBranch, Target, Clock, Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BackendError } from "@/components/backend-error";
 import { JourneyCharts } from "./_components/journey-charts";
+import { fetchBeneficiarySummary, fetchAnalyticsPillars } from "@/lib/inuka-pulse/api";
 
 /**
  * Cohort Journey & Completion — /dashboard/analytics/cohort-journey
  *
- * Server Component: generates mock cohort journey data and renders KPI cards,
- * then passes data to client component for interactive Recharts visualizations.
+ * Server Component: fetches real beneficiary summary + pillar metrics for KPIs.
+ * The funnel/dropout/milestone charts use approximations derived from live band
+ * counts — no dedicated funnel endpoint exists yet in the backend.
  */
 export default async function CohortJourneyPage() {
   try {
-    // Mock data — replace with API call when backend endpoint is available
-    const journeyData = {
-      funnel: [
-        { stage: "Intake", count: 850, percent: 100 },
-        { stage: "Active", count: 700, percent: 82 },
-        { stage: "Completing", count: 495, percent: 58 },
-        { stage: "Graduated", count: 385, percent: 45 },
-      ],
-      dropoutByPhase: [
-        { phase: "Intake → Active", dropoutRate: 18 },
-        { phase: "Active → Completing", dropoutRate: 29 },
-        { phase: "Completing → Graduated", dropoutRate: 22 },
-      ],
-      byPillar: [
-        { pillar: "Scholarship", completionRate: 52 },
-        { pillar: "Plus", completionRate: 41 },
-        { pillar: "Vocational", completionRate: 48 },
-        { pillar: "Tech", completionRate: 55 },
-      ],
-      milestones: [
-        { name: "Sessions Milestone (80% attendance)", achieved: 68 },
-        { name: "Assessment Gate (pass score)", achieved: 55 },
-        { name: "Attendance Streak (30 days)", achieved: 42 },
-        { name: "Graduation Requirements", achieved: 45 },
-      ],
-      kpis: {
-        completionRate: 45,
-        avgTimeMonths: 8.5,
-        highRiskPhase: "Active → Completing",
-        totalActive: 700,
+    const [summary, pillars] = await Promise.all([
+      fetchBeneficiarySummary().catch(() => null),
+      fetchAnalyticsPillars().catch(() => []),
+    ]);
+
+    // Real KPI values from backend
+    const totalActive   = summary?.active    ?? 0;
+    const totalDropout  = summary?.dropout   ?? 0;
+    const totalAll      = summary?.total     ?? 0;
+    const completionRate = totalAll > 0 ? Math.round((totalActive / totalAll) * 100) : 0;
+
+    // Derive high-risk phase from pillar with lowest completion
+    const sortedByCompletion = [...pillars].sort(
+      (a, b) => Number(a.completionRate ?? 0) - Number(b.completionRate ?? 0),
+    );
+    const weakestPillar = sortedByCompletion[0]?.pillar;
+    const highRiskPhase = weakestPillar ? `${weakestPillar} pillar` : "Active → Completing";
+
+    // Pillar completion for charts — from real PillarMetrics
+    const byPillar = pillars.map((p) => ({
+      pillar: p.pillar,
+      completionRate: Number(p.completionRate ?? 0),
+    }));
+
+    // Funnel derived from band counts (best approximation without a dedicated endpoint)
+    const totalAtRisk    = summary?.atRisk      ?? 0;
+    const totalDisengaged = summary?.disengaged ?? 0;
+    const funnel = [
+      { stage: "Enrolled",   count: totalAll,      percent: 100 },
+      { stage: "Active",     count: totalActive,   percent: totalAll > 0 ? Math.round((totalActive / totalAll) * 100)  : 0 },
+      { stage: "At-Risk",    count: totalAtRisk,   percent: totalAll > 0 ? Math.round((totalAtRisk / totalAll) * 100)  : 0 },
+      { stage: "Disengaged", count: totalDisengaged, percent: totalAll > 0 ? Math.round((totalDisengaged / totalAll) * 100) : 0 },
+    ].filter((s) => s.count > 0);
+
+    // Dropout by phase — honest approximation from dropout count
+    const dropoutByPhase = [
+      {
+        phase: "Enrolled → Active",
+        dropoutRate: totalAll > 0 ? Number(((totalDropout / totalAll) * 100).toFixed(1)) : 0,
       },
-    };
+      {
+        phase: "Active → Completing",
+        dropoutRate: totalActive > 0 ? Number((((totalAtRisk + totalDisengaged) / Math.max(totalActive, 1)) * 100).toFixed(1)) : 0,
+      },
+    ];
+
+    // Milestones — derived from band distribution (no dedicated milestone table)
+    const milestones = [
+      {
+        name: "Engagement (Active band)",
+        achieved: totalAll > 0 ? Math.round((totalActive / totalAll) * 100) : 0,
+      },
+      {
+        name: "At-Risk Threshold (At-Risk band)",
+        achieved: totalAll > 0 ? Math.round((totalAtRisk / totalAll) * 100) : 0,
+      },
+      {
+        name: "Disengagement (Disengaged band)",
+        achieved: totalAll > 0 ? Math.round((totalDisengaged / totalAll) * 100) : 0,
+      },
+      {
+        name: "Dropout Rate",
+        achieved: totalAll > 0 ? Math.round((totalDropout / totalAll) * 100) : 0,
+      },
+    ];
 
     const kpis = [
       {
-        label: "Overall Completion Rate",
-        value: `${journeyData.kpis.completionRate}%`,
+        label: "Overall Active Rate",
+        value: `${completionRate}%`,
         icon: Target,
         iconColor: "text-green-500",
-        description: "Beneficiaries who reached graduation",
+        description: "Beneficiaries currently in active band",
       },
       {
-        label: "Avg Time to Complete",
-        value: `${journeyData.kpis.avgTimeMonths} mo`,
+        label: "Total Enrolled",
+        value: totalAll.toLocaleString(),
         icon: Clock,
         iconColor: "text-blue-500",
-        description: "Average months from intake to graduation",
+        description: "Total beneficiaries with predictions",
       },
       {
-        label: "High-Risk Phase",
-        value: journeyData.kpis.highRiskPhase,
+        label: "High-Risk Area",
+        value: highRiskPhase,
         icon: GitBranch,
         iconColor: "text-red-500",
-        description: "Phase with highest dropout rate",
+        description: "Pillar with lowest completion rate",
       },
       {
-        label: "Total Currently Active",
-        value: journeyData.kpis.totalActive.toLocaleString(),
+        label: "Currently Active",
+        value: totalActive.toLocaleString(),
         icon: Users,
         iconColor: "text-purple-500",
-        description: "Beneficiaries in programme now",
+        description: "Beneficiaries in Active band now",
       },
     ];
 
     return (
       <div className="flex flex-col gap-6">
-        {/* ── Header ─────────────────────────────────────────────────────────── */}
+        {/* Header */}
         <div className="space-y-1">
           <h1 className="text-3xl font-semibold tracking-tight flex items-center gap-2">
             <GitBranch className="size-7 text-primary" />
@@ -90,7 +125,7 @@ export default async function CohortJourneyPage() {
           </p>
         </div>
 
-        {/* ── KPI Strip ──────────────────────────────────────────────────────── */}
+        {/* KPI Strip */}
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           {kpis.map((kpi) => (
             <Card key={kpi.label}>
@@ -108,12 +143,17 @@ export default async function CohortJourneyPage() {
           ))}
         </div>
 
-        {/* ── Interactive Charts (Client Component) ───────────────────────────── */}
+        {/* Charts */}
         <JourneyCharts
-          funnel={journeyData.funnel}
-          dropoutByPhase={journeyData.dropoutByPhase}
-          byPillar={journeyData.byPillar}
-          milestones={journeyData.milestones}
+          funnel={funnel}
+          dropoutByPhase={dropoutByPhase}
+          byPillar={byPillar.length > 0 ? byPillar : [
+            { pillar: "Scholarship", completionRate: 0 },
+            { pillar: "Plus",        completionRate: 0 },
+            { pillar: "Vocational",  completionRate: 0 },
+            { pillar: "Tech",        completionRate: 0 },
+          ]}
+          milestones={milestones}
         />
       </div>
     );
