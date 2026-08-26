@@ -1,8 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Standalone output copies only the files needed to run the app.
-  // This keeps the Docker image small — no full node_modules in the runtime stage.
-  output: "standalone",
+  // NOTE: output: "standalone" is intentionally omitted here.
+  // Standalone mode is for Docker deployments only — Vercel manages its own
+  // output format and breaks when standalone is enabled (missing nft.json files).
+  // The Dockerfile sets OUTPUT=standalone via build args if needed locally.
 
   // allowedDevOrigins is dev-only — safe to leave but has no effect in production
   allowedDevOrigins: ["*"],
